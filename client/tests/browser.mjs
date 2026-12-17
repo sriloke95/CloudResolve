@@ -2,26 +2,17 @@ import { chromium } from 'playwright-core'
 import { createRequire } from 'node:module'
 import { randomBytes } from 'node:crypto'
 import assert from 'node:assert/strict'
-import { resolve } from 'node:path'
-import app from '../../server/app.js'
+import host from '../../server/website.js'
 const backend = createRequire(
   new URL('../../server/package.json', import.meta.url),
 )
 const mongoose = backend('mongoose')
-const express = backend('express')
 const { MongoMemoryServer } = backend('mongodb-memory-server-core')
 process.env.JWT_SECRET = randomBytes(48).toString('hex')
 const db = await MongoMemoryServer.create()
 let browser, server
 try {
   await mongoose.connect(db.getUri('browser_test'))
-  const host = express()
-  host.use('/api', (req, res, next) => {
-    req.url = '/api' + req.url
-    app(req, res, next)
-  })
-  host.use(express.static(resolve('dist')))
-  host.get('/{*path}', (req, res) => res.sendFile(resolve('dist/index.html')))
   server = host.listen(0, '127.0.0.1')
   await new Promise((r) => server.once('listening', r))
   const base = 'http://127.0.0.1:' + server.address().port

@@ -1,5 +1,6 @@
 node_modules/
 .local-db/
+.mongo-bin/
 .env*
 !.env.example
 dist/

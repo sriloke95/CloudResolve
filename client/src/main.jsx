@@ -57,6 +57,9 @@ function Auth({ register, login }) {
       <section>
         <Brand />
         <div className="panel">
+          {import.meta.env.VITE_PUBLIC_DEMO === 'true' && (
+            <p className="mb-4">Public demo · Use made-up details and a disposable password. All members can see incidents. Data resets on restart.</p>
+          )}
           <h1>{register ? 'Create account' : 'Welcome back'}</h1>
           <p>
             {register
