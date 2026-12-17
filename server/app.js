@@ -1,4 +1,5 @@
 import express from 'express'
+import { proxyTrust } from './middleware/proxy.js'
 import { protect, allowedOrigin } from './middleware/security.js'
 import cors from 'cors'
 import mongoose from 'mongoose'
@@ -7,7 +8,7 @@ import { errors } from './middleware/http.js'
 
 const app = express()
 app.disable('x-powered-by')
-if (process.env.TRUST_PROXY_HOPS === '1') app.set('trust proxy', 1)
+app.set('trust proxy', proxyTrust(process.env.TRUST_PROXY_HOPS))
 app.use(
   cors({
     origin: (origin, done) => done(null, allowedOrigin(origin)),

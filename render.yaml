@@ -7,5 +7,7 @@ services:
     startCommand: node server/demo.js
     healthCheckPath: /api/health
     envVars:
+      - key: TRUST_PROXY_HOPS
+        value: "3"
       - key: NODE_VERSION
         value: "24.14.1"
