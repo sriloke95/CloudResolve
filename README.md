@@ -1,6 +1,6 @@
 # CloudResolve
 
-A MERN app for reporting cloud incidents, assigning work and confirming fixes. Teams report incidents manually.
+CloudResolve is a MERN app where teams manually report cloud incidents, assign them to teammates and verify fixes.
 
 **[Open the live demo on Render](https://cloudresolve.onrender.com)**
 
