@@ -1,6 +1,6 @@
 # How CloudResolve handles an incident
 
-[System diagram](../README.md#architecture) · [Access rules](requirements.md) · [API contract](api-documentation.md)
+[System diagram](project-guide.md#architecture) · [Access rules](requirements.md) · [API contract](api-documentation.md)
 
 ## A resolution request
 
