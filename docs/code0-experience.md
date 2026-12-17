@@ -49,7 +49,5 @@
 - Assistance: CodeZero proposed self-assignment, status changes without notes and resolution without notes, with direct history checks.
 - Decision: accepted these scenarios. Rejected the suggested 403 for reporter self-assignment and 400 for starting work without notes. Our rules allow both. Failed resolutions must leave history untouched.
 - Independent verification: Vitest and Supertest confirmed self-assignment succeeded and the former assignee lost edit access. Starting work succeeded. Missing, empty and blank resolution notes returned 400. Full database snapshots matched after rejected edits.
-- Outcome: added regression coverage in server/tests/api.test.js for server/controllers/incidents.js. Final suite passed 15 tests.
+- Outcome: added regression coverage in server/tests/api.test.js for server/controllers/incidents.js. At that time, the suite passed 15 tests.
 - [Prompt](screenshots/code0-05-prompt.jpg) and [response](screenshots/code0-05-response.jpg)
-
-Codex operated CodeZero in VS Code via OpenRouter for both activities using descriptions only.
