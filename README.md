@@ -2,7 +2,15 @@
 
 A MERN app for reporting cloud incidents, assigning work and confirming fixes. Teams report incidents manually.
 
-**Live demo** · [Placeholder — add deployed URL]
+**[Open the live demo on Render](https://cloudresolve.onrender.com)**
+
+| Role | Email | Password |
+| --- | --- | --- |
+| Admin | `admin@example.org` | `CloudDemo24!` |
+| Resolver | `resolver@example.org` | `CloudDemo24!` |
+| Reporter | `reporter@example.org` | `CloudDemo24!` |
+
+These accounts are shared. **Use synthetic data only.** The demo resets on restart with three sample incidents and an API routing rule. Role changes are disabled.
 
 **Walkthrough video** · [Placeholder — add video URL]
 
@@ -33,8 +41,6 @@ npm.cmd run review
 Open [localhost:5098](http://localhost:5098) in Chrome. Use the temporary password printed in the terminal for all three accounts. Keep it off screen while recording. Use separate browser profiles or sign out between roles. Other local CloudResolve sessions on localhost share cookie names, so use fresh profiles.
 
 The local reviewer demo starts with no incidents. Stop it with Ctrl+C. [Follow the three-role walkthrough](docs/project-guide.md#reviewer-demo).
-
-The public demo uses a disposable database with three shared accounts, an API routing rule and three sample incidents. The Render build sets `VITE_PUBLIC_DEMO=true` to show logins on the sign-in page. Role changes are disabled there. Data resets on restart. **Use synthetic data only.**
 
 ## Architecture
 
