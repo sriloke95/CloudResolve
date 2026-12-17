@@ -1,5 +1,11 @@
+import { mkdtempDisposable } from 'node:fs/promises'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
+import { tmpdir } from 'node:os'
+import { resolve, join } from 'node:path'
+import { sessionHeaders, challenge } from './cookies.js'
 import { test, expect } from 'vitest'
-import { MongoMemoryServer } from 'mongodb-memory-server-core'
+import { MongoMemoryReplSet } from 'mongodb-memory-server-core'
 import mongoose from 'mongoose'
 import { randomBytes } from 'node:crypto'
 import request from 'supertest'
@@ -8,21 +14,22 @@ import { connectDatabase } from '../database.js'
 
 test('incident and authenticated access survive a MongoDB process restart', async () => {
   process.env.JWT_SECRET = randomBytes(48).toString('hex')
-  const db = await MongoMemoryServer.create({
-    instance: { storageEngine: 'wiredTiger' },
+  const db = await MongoMemoryReplSet.create({
+    replSet: { count: 1, storageEngine: 'wiredTiger' },
   })
   const api = request(app)
   try {
     await connectDatabase(db.getUri('restart_test'))
     const account = await api
       .post('/api/auth/register')
+      .set(await challenge(api))
       .send({
         name: 'Synthetic QA',
         email: 'qa@example.org',
         password: randomBytes(16).toString('hex'),
       })
       .expect(201)
-    const headers = { Authorization: 'Bearer ' + account.body.data.token }
+    const headers = sessionHeaders(account)
     const result = await api
       .post('/api/incidents')
       .set(headers)
@@ -39,8 +46,12 @@ test('incident and authenticated access survive a MongoDB process restart', asyn
     await api.get('/api/health').expect(503)
     await db.start(true)
     await connectDatabase(db.getUri('restart_test'))
-    expect(await mongoose.connection.db.collection('users').countDocuments()).toBe(1)
-    expect(await mongoose.connection.db.collection('incidents').countDocuments()).toBe(1)
+    expect(
+      await mongoose.connection.db.collection('users').countDocuments(),
+    ).toBe(1)
+    expect(
+      await mongoose.connection.db.collection('incidents').countDocuments(),
+    ).toBe(1)
     const restored = await api
       .get('/api/incidents/' + result.body.data._id)
       .set(headers)
@@ -51,3 +62,30 @@ test('incident and authenticated access survive a MongoDB process restart', asyn
     await db.stop()
   }
 }, 180000)
+
+test('separate operator processes reopen the same local replica and retain accounts', async () => {
+  const root = await mkdtempDisposable(join(tmpdir(), 'cloudresolve-local-'))
+  const run = () =>
+    promisify(execFile)(
+      process.execPath,
+      [resolve('scripts/provision.js'), '--local', 'Resolver'],
+      {
+        cwd: root.path,
+        timeout: 45000,
+        env: {
+          ...process.env,
+          PROVISION_NAME: 'Demo',
+          PROVISION_EMAIL: 'local@example.org',
+          PROVISION_PASSWORD: randomBytes(16).toString('hex'),
+        },
+      },
+    )
+  try {
+    expect((await run()).stdout).toContain('account created')
+    await expect(run()).rejects.toMatchObject({
+      stderr: expect.stringContaining('Account already exists'),
+    })
+  } finally {
+    await root.remove()
+  }
+}, 100000)

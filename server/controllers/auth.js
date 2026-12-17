@@ -1,17 +1,9 @@
+import { AuditLog } from '../models/workflow.js'
 import bcrypt from 'bcrypt'
-import jwt from 'jsonwebtoken'
+import { begin } from './sessions.js'
 import User from '../models/User.js'
 import { fields, fail } from '../middleware/http.js'
 
-function session(user) {
-  const { _id, name, email } = user
-  const token = jwt.sign({}, process.env.JWT_SECRET, {
-    subject: user.id,
-    expiresIn: '2h',
-    algorithm: 'HS256',
-  })
-  return { data: { user: { _id, name, email }, token } }
-}
 function credentials(req, register) {
   const { name, email, password } = fields(
     req.body,
@@ -30,16 +22,21 @@ export async function register(req, res) {
     email,
     passwordHash: await bcrypt.hash(password, 12),
   })
-  await user.save()
-  res.status(201).json(session(user))
+  await begin(req, res, user, 201)
 }
 export async function login(req, res) {
   const { email, password } = credentials(req, false)
   const user = await User.findOne({ email }).select('+passwordHash')
-  if (!user || !(await bcrypt.compare(password, user.passwordHash)))
+  if (!user?.active || !(await bcrypt.compare(password, user.passwordHash))) {
+    await AuditLog.create({ action: 'Login failed', targetUser: user?._id })
     fail(401, 'Invalid credentials')
-  res.json(session(user))
+  }
+  await begin(req, res, user, 200)
 }
 export async function users(req, res) {
-  res.json({ data: await User.find().select('name').sort({ name: 1 }) })
+  res.json({
+    data: await User.find({ role: 'Resolver', active: true })
+      .select('name')
+      .sort({ name: 1 }),
+  })
 }

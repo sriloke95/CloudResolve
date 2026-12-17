@@ -1,32 +1,26 @@
-# CloudResolve · 2 minutes 40 seconds
+# CloudResolve in three minutes
 
-## Set up before recording
+Follow the [reviewer setup](../README.md#reviewer-demo). Prepare three separate browser profiles with Alex, Sam and Jo signed in. Use synthetic information and keep the terminal and password off camera. Reload the next profile after switching roles to see recent changes.
 
-Use an isolated local demo workspace containing synthetic data only. Follow the [startup guide](../README.md#run-locally). Create **Sam Rivera** and **Alex Morgan** with separate example.org email addresses and private demo passwords. Sign out. Have Alex's sign-in ready. Never show passwords, browser storage, environment files or tokens.
-
-Open the [session debugging screenshot](screenshots/code0-04-response.jpg), [test design screenshot](screenshots/code0-05-response.jpg) and [test report](testing.md) in separate tabs. Rehearse once. If recording the terminal, show only the latest test summary. The screenshots in the README came from a separate temporary database, so the live counts may differ.
-
-| Time | On screen | Suggested narration |
+| Time | Show | What to say |
 | --- | --- | --- |
-| 0:00–0:16 | Sign-in screen and project name | “I'm Sriloke Gourav. When checkout requests start timing out, a team needs an owner and a record of what happened. CloudResolve lets people report and track incidents manually, from the first report through resolution.” |
-| 0:16–0:33 | Sign in as Alex. Point to the dashboard. | “The interface uses React and Tailwind. Axios connects it to an Express API running on Node. MongoDB stores users and incidents. The server checks passwords with bcrypt and verifies a signed token on protected requests.” |
-| 0:33–1:00 | Choose **New incident**. Enter the sample below. Assign Sam and submit. | “This is synthetic test data. I'll report a checkout timeout affecting Payments, mark it High and assign Sam. The server identifies me as the reporter. It records the time and creates the first activity entry.” |
-| 1:00–1:21 | Choose **Edit incident**, select **In Progress**, save. Show the timeline. | “The reporter can reassign or delete the incident. The current assignee can update progress and resolution notes. Those rules are checked on the server. Each change in this timeline shows who made it and when.” |
-| 1:21–1:45 | Edit again. Select **Resolved** with empty notes. Save, then add the sample notes and save again. Refresh. | “The form stops me from resolving this without an explanation. The API enforces the same rule. Now I can record what restored service. After a refresh, the resolution, timestamp and activity history are still here.” |
-| 1:45–2:03 | Return to Dashboard. Select **Resolved** in the chart legend, search for checkout, then clear filters. | “These totals come from MongoDB. The chart legend takes me directly to the resolved reports. I can combine a status filter with a search across titles and descriptions to find the incident again.” |
-| 2:03–2:27 | Show the two CodeZero screenshots, then test results. | “I used Codex to implement the app and operate CodeZero in VS Code. CodeZero suggested retrying a temporary profile failure. The browser test verifies recovery and sign-out for invalid sessions. I also checked its API test ideas against the requirements. Starting work is allowed without notes. Resolving requires them.” |
-| 2:27–2:40 | Return to the incident and finish on the README. | “The API suite also checks that rejected edits leave the database unchanged. CloudResolve gives a small team a shared record of ownership, progress and recovery. The README includes setup steps and the test evidence.” |
+| 0:00-0:20 | Jo opens Routing. Point to API, Operations and Sam. | When checkout fails, the team needs an owner. An admin sets up a category rule once. Express checks that the resolver is still eligible each time a report arrives. |
+| 0:20-0:55 | Alex chooses New incident. Enter the example below. Submit and copy the INC reference. | Alex reports the impact. High describes severity. P2 gives the team eight hours. MongoDB stores the report and its first audit event together. The API rule assigns Sam automatically. Without a matching resolver the report stays Open. |
+| 0:55-1:30 | Sam opens the assignment, posts the comment and checks Activity history. Choose Edit incident, select In Progress and save. | Sam can work on this incident because it is assigned to him. The server checks access for each request, including comments. The timeline refreshes when the comment posts. |
+| 1:30-1:55 | Sam edits again. Try Resolved without notes, then enter the fix and save. | Resolution requires an explanation. The form gives immediate feedback and the API also enforces the rule. |
+| 1:55-2:15 | Alex opens the updated report, reviews the notes and closes it. | The reporter confirms recovery. If the problem returns, Alex can reopen the report and the earlier fix stays in history. |
+| 2:15-2:40 | Jo searches Audit log for the INC reference and expands a status change. | Here are the actor, timestamp and before and after values. Admins can investigate changes across the team. The application offers no audit editing route. |
+| 2:40-3:00 | Show [CodeZero evidence](code0-experience.md) and [test results](testing.md). | CodeZero suggested permission tests. I checked those suggestions against the workflow. Starting work needs no notes, resolving does. The tests also check that rejected edits leave the stored record unchanged. |
 
-## Synthetic example
+## Sample report
 
-| Field | Value |
-| --- | --- |
-| Title | Checkout requests timing out |
-| Description | Synthetic requests exceed the checkout timeout. |
-| Affected service | Payments |
-| Category | API |
-| Severity | High |
-| Assigned to | Sam Rivera |
-| Resolution notes | Restored the payment gateway connection and verified a test order. |
+- **Title** Checkout requests timing out
+- **Description** Synthetic checkout requests fail after 30 seconds.
+- **Service** Payments
+- **Category** API
+- **Severity** High
+- **Priority** P2
+- **Comment** Investigating gateway timeouts on the payment service.
+- **Resolution** Restored the gateway connection and verified a test order.
 
-If the workspace already has incidents, point to the change in counts rather than quoting a fixed total. The included script is a recording guide. No video has been published.
+For a short reliability demonstration, open an editable incident in two tabs. Save a change in one and submit the older form in the other. Explain why the server returns HTTP 412 when the versions differ.

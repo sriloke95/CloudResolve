@@ -1,20 +1,26 @@
-﻿import React, { useContext, useRef, useState } from 'react'
+import { EventList } from './Activity'
+import { Discussion, Deadline } from './Workflow'
+import React, { useContext, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   Layers,
-  CircleDot,
+  Inbox,
+  ChevronRight,
+  ClipboardCheck,
+  UserRoundCheck,
   Timer,
   CheckCircle2,
   TriangleAlert,
   Plus,
   ArrowRight,
-  Trash2,
+  Archive,
   Pencil,
 } from 'lucide-react'
 
 import {
   api,
   versionCheck,
+  Directory,
   Session,
   Load,
   Heading,
@@ -29,13 +35,44 @@ import IncidentForm from './IncidentForm'
 
 const Chart = React.lazy(() => import('./Chart'))
 const colors = {
-  Critical: '#ff7587',
-  High: '#fdad64',
-  Medium: '#a494ff',
-  Low: '#64d8df',
-  Open: '#64b5ff',
-  'In Progress': '#ffc564',
-  Resolved: '#46d4a1',
+  Critical: '#c53842',
+  High: '#e58b23',
+  Medium: '#3777c0',
+  Low: '#899aaf',
+  Open: '#3b82ce',
+  Assigned: '#44b4c7',
+  Closed: '#8496a9',
+  Reopened: '#c54249',
+  'In Progress': '#eba84a',
+  Resolved: '#0b8877',
+}
+const work = {
+  Admin: {
+    heading: 'Operations overview',
+    description:
+      'Monitor team workload and catch incidents that need intervention.',
+    title: 'Needs attention',
+    queue: 'Needs attention',
+    empty: 'No overdue or unassigned incidents.',
+    Icon: TriangleAlert,
+  },
+  Resolver: {
+    heading: 'My workload',
+    description:
+      'Start with your nearest deadlines, then review recent changes.',
+    title: 'Assigned to me',
+    queue: 'My active work',
+    empty: 'You have no active assignments.',
+    Icon: UserRoundCheck,
+  },
+  Reporter: {
+    heading: 'My reports',
+    description: 'Track your incidents and confirm fixes from the team.',
+    title: 'Ready for review',
+    queue: 'Awaiting review',
+    empty: 'No fixes are waiting for your review.',
+    Icon: ClipboardCheck,
+  },
 }
 function Create() {
   return (
@@ -47,20 +84,27 @@ function Create() {
 }
 function Rows({ items }) {
   if (!items.length)
-    return <p className="py-8 text-center">No incidents to show.</p>
+    return (
+      <div className="empty">
+        <Inbox />
+        <p>No incidents to show.</p>
+      </div>
+    )
   return (
-    <table>
+    <table aria-label="Incidents">
       <thead>
         <tr>
           {[
             'Incident',
-            'Service',
+            'Priority',
             'Severity',
             'Status',
             'Assigned to',
-            'Created',
+            'Due',
           ].map((h) => (
-            <th key={h}>{h}</th>
+            <th scope="col" key={h}>
+              {h}
+            </th>
           ))}
         </tr>
       </thead>
@@ -69,88 +113,144 @@ function Rows({ items }) {
           <tr key={i._id}>
             <td>
               <Link to={'/incidents/' + i._id}>{i.title}</Link>
-              <small>{code(i._id)}</small>
+              <small>
+                {code(i._id)} &middot; {i.service}
+              </small>
             </td>
-            <td>{i.service}</td>
+            <td>
+              <Badge value={i.priority} />
+            </td>
             <td>
               <Badge value={i.severity} />
             </td>
             <td>
               <Badge value={i.status} />
             </td>
-            <td>{i.assignedTo?.name || 'Unassigned'}</td>
-            <td>{stamp(i.createdAt)}</td>
+            <td className="assignee">
+              {i.assignedTo ? (
+                <>
+                  <span aria-hidden="true">
+                    {i.assignedTo.name.slice(0, 1).toUpperCase()}
+                  </span>
+                  {i.assignedTo.name}
+                </>
+              ) : (
+                'Unassigned'
+              )}
+            </td>
+            <td>
+              <Deadline issue={i} />
+            </td>
           </tr>
         ))}
       </tbody>
     </table>
   )
 }
+function Focus({ items, info, count }) {
+  return (
+    <section className="panel focus-panel">
+      <div className="panel-head">
+        <h2>
+          {info.title} <span className="count">{count}</span>
+        </h2>
+        <Link to="/incidents?queue=focus">
+          View queue <ArrowRight />
+        </Link>
+      </div>
+      {!items.length ? (
+        <div className="empty">
+          <CheckCircle2 />
+          <p>{info.empty}</p>
+        </div>
+      ) : (
+        <ul>
+          {items.map((i) => (
+            <li key={i._id}>
+              <Link to={'/incidents/' + i._id}>
+                <Badge value={i.priority} />
+                <div>
+                  <strong>{i.title}</strong>
+                  <small>
+                    {code(i._id)} &middot; {i.service}
+                  </small>
+                </div>
+                <div className="urgency">
+                  {i.status === 'Resolved' ? (
+                    'Review fix'
+                  ) : !i.assignedTo ? (
+                    'Unassigned'
+                  ) : (
+                    <Deadline issue={i} compact />
+                  )}
+                </div>
+                <ChevronRight />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
 export function Dashboard() {
+  const { user } = useContext(Session)
+  const info = work[user.role]
   return (
     <>
-      <Heading title="Dashboard" description="Team incident overview">
+      <Heading title={info.heading} description={info.description}>
         <Create />
       </Heading>
       <Load path="/dashboard/stats">
-        {({ status, severity, total, recent }) => (
-          <div className="grid gap-5">
-            <div className="metrics">
-              {['Total incidents', ...states, 'Critical'].map((name, i) => {
-                const Icon = [
-                  Layers,
-                  CircleDot,
+        {({ status, severity, total, recent, attention, attentionCount }) => (
+          <div className="dash">
+            <section className="metrics panel" aria-label="Incident totals">
+              {[
+                [Layers, 'All incidents', total, ''],
+                [info.Icon, info.queue, attentionCount, 'queue=focus'],
+                [
                   Timer,
-                  CheckCircle2,
-                  TriangleAlert,
-                ][i]
-                return (
-                  <Link
-                    className="panel"
-                    key={name}
-                    to={
-                      '/incidents' +
-                      (i
-                        ? '?' +
-                          (i === 4 ? 'severity' : 'status') +
-                          '=' +
-                          encodeURIComponent(name)
-                        : '')
-                    }
-                  >
-                    <Icon style={{ color: colors[name] || '#a494ff' }} />
-                    {name}
-                    <strong>
-                      {i === 0
-                        ? total
-                        : i === 4
-                          ? severity.Critical
-                          : status[name]}
-                    </strong>
-                  </Link>
-                )
-              })}
-            </div>
-            <div className="grid xl:grid-cols-2 gap-5">
-              <React.Suspense fallback={<p>Loading charts…</p>}>
+                  'In progress',
+                  status['In Progress'],
+                  'status=In+Progress',
+                ],
+                [CheckCircle2, 'Resolved', status.Resolved, 'status=Resolved'],
+              ].map(([Icon, label, count, query]) => (
+                <Link
+                  key={label}
+                  to={'/incidents' + (query ? '?' + query : '')}
+                >
+                  <span>
+                    <Icon />
+                  </span>
+                  <div>
+                    {label}
+                    <strong>{count}</strong>
+                  </div>
+                </Link>
+              ))}
+            </section>
+            <div className="insights">
+              <Focus items={attention} info={info} count={attentionCount} />
+              <React.Suspense
+                fallback={
+                  <p role="status" className="loading">
+                    Loading chart...
+                  </p>
+                }
+              >
                 <Chart
                   colors={colors}
-                  name="severity"
-                  counts={severity}
-                  total={total}
-                />
-                <Chart
-                  colors={colors}
-                  name="status"
-                  counts={status}
+                  status={status}
+                  severity={severity}
                   total={total}
                 />
               </React.Suspense>
             </div>
-            <section className="panel">
-              <div className="actions justify-between">
+            <section className="panel records">
+              <div className="panel-head">
                 <h2>Recent incidents</h2>
-                <Link className="actions" to="/incidents">
+                <Link to="/incidents">
                   View all <ArrowRight />
                 </Link>
               </div>
@@ -163,6 +263,7 @@ export function Dashboard() {
   )
 }
 export function All() {
+  const { user } = useContext(Session)
   const [params, set] = useSearchParams()
   function change(key, value) {
     const next = new URLSearchParams(params)
@@ -188,8 +289,8 @@ export function All() {
       >
         <Create />
       </Heading>
-      <section className="panel">
-        <div className="filters">
+      <section className="panel records">
+        <div className="filters list-filters">
           <label>
             Search
             <input
@@ -200,15 +301,17 @@ export function All() {
               onChange={(e) => change('q', e.target.value)}
             />
           </label>
+          {filter('queue', [
+            ['', 'All records'],
+            ['focus', work[user.role].queue],
+            ['overdue', 'Overdue'],
+            ['unassigned', 'Unassigned'],
+          ])}
+          {filter('priority', [['', 'All priorities'], 'P1', 'P2', 'P3', 'P4'])}
           {filter('severity', [['', 'All severities'], ...levels])}
           {filter('status', [['', 'All statuses'], ...states])}
-          <Load path="/incidents">
-            {(items) =>
-              filter('service', [
-                ['', 'All services'],
-                ...new Set(items.map((i) => i.service)),
-              ])
-            }
+          <Load path="/services">
+            {(items) => filter('service', [['', 'All services'], ...items])}
           </Load>
           {filter('sort', [
             ['', 'Newest first'],
@@ -217,7 +320,14 @@ export function All() {
           <button onClick={() => set({})}>Clear filters</button>
         </div>
         <Load path={'/incidents?' + params}>
-          {(items) => <Rows items={items} />}
+          {(items) => (
+            <>
+              <div className="result-count" role="status">
+                {items.length} {items.length === 1 ? 'incident' : 'incidents'}
+              </div>
+              <Rows items={items} />
+            </>
+          )}
         </Load>
       </section>
     </>
@@ -226,9 +336,9 @@ export function All() {
 export function RecordPage({ edit }) {
   const { id } = useParams()
   return (
-    <Load path={'/incidents/' + id}>
+    <Load key={edit ? 'edit' : 'detail'} path={'/incidents/' + id}>
       {(issue) => (
-        <Load path="/users">
+        <Directory>
           {(users) =>
             edit ? (
               <IncidentForm issue={issue} users={users} />
@@ -236,22 +346,24 @@ export function RecordPage({ edit }) {
               <Detail issue={issue} users={users} />
             )
           }
-        </Load>
+        </Directory>
       )}
     </Load>
   )
 }
 function Detail({ issue: i, users }) {
+  const [revision, setRevision] = useState(0)
   const { user, notify } = useContext(Session),
     nav = useNavigate(),
     dialog = useRef()
+  const admin = user.role === 'Admin'
   const owner = user._id === i.reportedBy?._id
   const [busy, set] = useState(false)
   async function remove() {
     set(true)
     try {
       await api.delete('/incidents/' + i._id, versionCheck(i))
-      notify('Incident deleted')
+      notify('Incident archived')
       nav('/incidents', { replace: true })
     } catch (err) {
       dialog.current.close()
@@ -261,22 +373,24 @@ function Detail({ issue: i, users }) {
   }
   function describe(event) {
     const value = (v) =>
-      event.field === 'assignedTo'
-        ? users.find((u) => u._id === v)?.name || 'Unassigned'
-        : v || 'None'
+      ['assignedTo', 'created'].includes(event.field)
+        ? [...users, i.assignedTo].find((u) => u?._id === v)?.name ||
+          (v ? 'Previous resolver' : 'Unassigned')
+        : event.field === 'dueAt' && v
+          ? stamp(v)
+          : v || 'None'
     if (event.field === 'created')
       return (
         'reported the incident' +
-        (event.after
-          ? ' and assigned it to ' +
-            users.find((u) => u._id === event.after)?.name
-          : '')
+        (event.after ? ' and assigned it to ' + value(event.after) : '')
       )
     return (
       'changed ' +
-      ({ assignedTo: 'assignee', resolutionNotes: 'resolution notes' }[
-        event.field
-      ] || event.field) +
+      ({
+        assignedTo: 'assignee',
+        dueAt: 'deadline',
+        resolutionNotes: 'resolution notes',
+      }[event.field] || event.field) +
       ' from ' +
       value(event.before) +
       ' to ' +
@@ -288,73 +402,101 @@ function Detail({ issue: i, users }) {
       <Link to="/incidents">← All incidents</Link>
       <Heading title={i.title} description={code(i._id)}>
         <div className="actions">
-          {(owner || user._id === i.assignedTo?._id) && (
+          {(admin ||
+            owner ||
+            (!['Resolved', 'Closed'].includes(i.status) &&
+              user.role === 'Resolver' &&
+              user._id === i.assignedTo?._id)) && (
             <Link className="primary" to="edit">
               <Pencil />
               Edit incident
             </Link>
           )}
-          {owner && (
+          {admin && (
             <button
               className="danger"
               onClick={() => dialog.current.showModal()}
             >
-              <Trash2 />
-              Delete
+              <Archive />
+              Archive
             </button>
           )}
         </div>
       </Heading>
-      <div className="grid gap-5 lg:grid-cols-2 items-start">
-        <article className="panel">
-          <div className="actions">
-            <Badge value={i.severity} />
-            <Badge value={i.status} />
-          </div>
-          <h2 className="mt-6">Description</h2>
-          <p className="whitespace-pre-wrap">{i.description}</p>
-          <dl>
-            {Object.entries({
-              Service: i.service,
-              Category: i.category,
-              'Reported by': i.reportedBy?.name,
-              'Assigned to': i.assignedTo?.name || 'Unassigned',
-              Created: stamp(i.createdAt),
-              Updated: stamp(i.updatedAt),
-              Resolved: i.resolvedAt ? stamp(i.resolvedAt) : '—',
-            }).map(([k, v]) => (
-              <div key={k}>
-                <dt>{k}</dt>
-                <dd>{v}</dd>
-              </div>
-            ))}
-          </dl>
-          <h2>Resolution notes</h2>
-          <p className="whitespace-pre-wrap">
-            {i.resolutionNotes || 'No notes yet.'}
-          </p>
-        </article>
-        <section className="panel">
+      <div className="detail-layout">
+        <div>
+          <article className="panel">
+            <div className="actions">
+              <Badge value={i.priority} />
+              <Badge value={i.severity} />
+              <Badge value={i.status} />
+            </div>
+            <h2 className="mt-6">Description</h2>
+            <p className="whitespace-pre-wrap">{i.description}</p>
+            <dl>
+              {Object.entries({
+                Due: <Deadline issue={i} />,
+                ...(i.escalatedAt ? { Escalated: stamp(i.escalatedAt) } : {}),
+                Service: i.service,
+                Category: i.category,
+                'Reported by': i.reportedBy?.name,
+                'Assigned to': i.assignedTo?.name || 'Unassigned',
+                Created: stamp(i.createdAt),
+                Updated: stamp(i.updatedAt),
+                Resolved: i.resolvedAt ? stamp(i.resolvedAt) : '—',
+              }).map(([k, v]) => (
+                <div key={k}>
+                  <dt>{k}</dt>
+                  <dd>{v}</dd>
+                </div>
+              ))}
+            </dl>
+            <h2>Resolution notes</h2>
+            <p className="whitespace-pre-wrap">
+              {i.resolutionNotes || 'No notes yet.'}
+            </p>
+          </article>
+          <Discussion
+            key={i._id}
+            id={i._id}
+            revision={revision}
+            onPosted={() => setRevision((n) => n + 1)}
+          />
+        </div>
+        <section className="panel history">
           <h2>Activity history</h2>
-          <ol>
-            {[...i.history].reverse().map((e, index) => (
-              <li key={index}>
-                <strong>{e.actor?.name}</strong> {describe(e)}
-                <small>{stamp(e.at)}</small>
-              </li>
-            ))}
-          </ol>
+          <Load key={revision} path={'/incidents/' + i._id + '/timeline'}>
+            {(rows) => (
+              <>
+                <EventList rows={rows} />
+                {!rows.some((row) => row.action === 'Created') && (
+                  <>
+                    <h3>Legacy history</h3>
+                    <ol>
+                      {[...i.history].reverse().map((e, index) => (
+                        <li key={index}>
+                          <strong>{e.actor?.name}</strong> {describe(e)}
+                          <small>{stamp(e.at)}</small>
+                        </li>
+                      ))}
+                    </ol>
+                  </>
+                )}
+              </>
+            )}
+          </Load>
         </section>
       </div>
-      <dialog ref={dialog} className="panel" aria-label="Delete incident">
-        <h2>Delete this incident?</h2>
-        <p>This permanently removes {i.title} and its history.</p>
+
+      <dialog ref={dialog} className="panel" aria-label="Archive incident">
+        <h2>Archive this incident?</h2>
+        <p>This hides {i.title} from active lists and keeps its history.</p>
         <div className="actions justify-end mt-6">
           <button disabled={busy} onClick={() => dialog.current.close()}>
             Cancel
           </button>
           <button className="danger" disabled={busy} onClick={remove}>
-            Confirm delete
+            Confirm archive
           </button>
         </div>
       </dialog>

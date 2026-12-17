@@ -1,19 +1,26 @@
 {
   "name": "cloudresolve-server",
   "private": true,
-  "engines": { "node": ">=24.14.1" },
+  "engines": {
+    "node": ">=24.14.1"
+  },
   "type": "module",
   "scripts": {
+    "review": "node scripts/review.js",
+    "provision": "node --env-file-if-exists=.env scripts/provision.js",
+    "migration": "node --env-file-if-exists=.env scripts/prepare.js",
     "start": "node --env-file=.env server.js",
     "test": "vitest run",
     "local": "node --env-file=.env local.js"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",
+    "cookie": "^0.7.2",
     "cors": "^2.8.6",
     "express": "^5.3.0",
     "jsonwebtoken": "^9.0.3",
-    "mongoose": "^9.13.6"
+    "mongoose": "^9.13.6",
+    "nodemailer": "^10.6.7"
   },
   "devDependencies": {
     "mongodb-memory-server-core": "^12.0.0",

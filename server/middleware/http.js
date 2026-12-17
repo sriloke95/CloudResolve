@@ -1,5 +1,3 @@
-import jwt from 'jsonwebtoken'
-import User from '../models/User.js'
 import mongoose from 'mongoose'
 
 export function fail(status, message) {
@@ -23,21 +21,6 @@ export function fields(body, allowed) {
 }
 export function checkId(id) {
   if (!mongoose.isObjectIdOrHexString(id)) fail(400, 'Invalid ID')
-}
-export async function authenticate(req, res, next) {
-  const token = req.get('Authorization')?.match(/^Bearer (\S+)$/i)?.[1]
-  let sub
-  try {
-    ;({ sub } = jwt.verify(token, process.env.JWT_SECRET, {
-      algorithms: ['HS256'],
-    }))
-  } catch {
-    fail(401, 'Sign in again')
-  }
-  if (!mongoose.isObjectIdOrHexString(sub)) fail(401, 'Invalid session')
-  req.user = await User.findById(sub).select('name email')
-  if (!req.user) fail(401, 'Invalid session')
-  next()
 }
 export function errors(err, req, res, next) {
   if (res.headersSent) return next(err)

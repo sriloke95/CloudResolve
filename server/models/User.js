@@ -1,6 +1,8 @@
 import { Schema, model } from 'mongoose'
 
 const userSchema = new Schema({
+  role: { type: String, enum: ['Reporter', 'Resolver', 'Admin'], default: 'Reporter', required: true },
+  active: { type: Boolean, default: true, required: true },
   name: { type: String, required: true, trim: true, maxlength: 80 },
   email: {
     type: String, required: true, trim: true, lowercase: true,

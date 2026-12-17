@@ -1,4 +1,49 @@
-# Backend verification · 16 December 2026
+# Verification
+
+## Reviewer demo, 17 December 2026
+
+Copied the client and server source and lockfiles into a separate directory without environment files or installed dependencies. Both npm ci installs and the Vite production build passed. Started the review launcher and signed in through Chrome in three separate sessions. Using those browser sessions, API calls verified automatic API category assignment to Sam, commenting, starting work, resolving with notes, reporter closure and admin audit search. Repeated the same checks in the working copy. Chrome decoded all 32 screenshot files in the publication set. This was a local test. No external mail or hosted database was involved.
+
+## Phase 6 regression checks, 17 December 2026
+
+The schema check and 41 server tests passed on isolated MongoDB replicas. During one run alongside browser and Postman fixtures, a MongoDB process exited during the restart test. The full server run passed separately. Both restart checks also passed on an isolated rerun. Chrome passed the workflow suite and 22 automated accessibility checks. Run the suites sequentially if troubleshooting startup failures.
+
+- With 52 read notifications and one older unread item, the inbox previously hid the newest updates. It now orders unread first, newest first within each group, and preserves the original read timestamp on repeat requests.
+- With two simultaneous edits carrying the same If-Match version, one succeeded and the other returned 412. The stored title and the single audit change matched the winning request.
+- Posting a comment used to leave Activity history stale. The browser test checks for the new timeline entry before reloading the page.
+- Newman passed 13 status assertions. npm audit reported zero known vulnerabilities for both packages with and without development dependencies. A pattern scan of 67 tracked or non-ignored text files found no matching credentials. It did not inspect Git history, ignored files or image contents.
+
+## Interface redesign, 17 December 2026
+
+The production build and schema check passed. All 39 server tests passed. The added test checks dashboard counts, queue membership and service-name visibility for Reporter, Resolver and Admin.
+
+In PowerShell, run the following inside client after npm ci. Chrome must be installed.
+
+```powershell
+npm.cmd run build
+$env:CHECK_A11Y='1'
+npm.cmd run test:browser
+```
+
+The final Chrome run exercised login, session failure recovery, the three dashboards, queue links, workspace search, status and severity breakdowns, filtering, mobile navigation and Escape, role changes, routing, commenting, resolution, closure, reopening, archiving, notifications and audit search. The test checks for horizontal overflow. The five viewport widths were 320, 390, 768, 1280 and 1440 pixels.
+
+An initial axe-core scan identified keyboard-focusable chart content hidden from screen readers. The chart is now exposed with a descriptive label and linked text counts. The repeat scan found zero violations across 22 page states for the selected WCAG A and AA tags. This is automated evidence only. Other browsers, physical devices, assistive technology and complete WCAG conformance require additional review.
+
+## Audit and notifications, 17 December 2026
+
+38 server tests passed across five suites. The tests exercised transaction rollback, private notifications, account role changes, mutation rejection on the audit model, searchable history, concurrent escalation, message generation, retry limits and persistent database restart across processes. Chrome tested audit filtering, an admin role update, inbox read state and existing desktop and mobile workflows. Production client build, schema checks and 13 Newman assertions passed. No external delivery or deployment was tested.
+
+## Workflow upgrade, 17 December 2026
+
+30 server tests passed. Added routing, deadlines, access-controlled discussion, reassignment, lifecycle, queue and legacy assignment coverage. Schema checks, production build and 13 Newman checks passed. Chrome verified rule creation, automatic assignment, comment persistence, resolver updates and mobile closure and reopening at a 390px viewport.
+
+The first mobile closure check found a stale status. Detail and edit views shared the same loaded record after navigation. Keying the loader by view now fetches the saved version. The rerun confirmed resolution notes, Closed and Reopened immediately after saving without a manual reload.
+
+## Authentication upgrade, 17 December 2026
+
+Run npm test in server. The security suite covers CSRF, cookie flags, access expiry, refresh rotation and replay, concurrent refreshes, logout, record visibility, current roles, account provisioning and throttling. Run the browser workflow from the README. The Newman collection now exercises 13 requests including CSRF, Reporter restrictions and revoked session rejection. Use the isolated fixture below. Synthetic incident data disappears with that fixture.
+
+## Historical results, 16 December 2026
 
 ## Phase 6 clean-install check
 
@@ -21,7 +66,7 @@ Final run on Windows passed 15 Vitest tests across two files. The schema script,
 | UI08 | Profile outage | Preserve session on 503, clear on 401 | Initially lost session. Automatic and manual recovery passed after fix | Pass |
 | UI09 | Stale form | Preserve newer status | Warning appeared and reload showed In Progress | Pass |
 
-Start `node tests/postman-server.js` from server. This runs a separate API on port 5099 with a temporary database for 15 minutes. From the repository root run `npm exec --yes --package=newman@6 -- newman run docs/CloudResolve.postman_collection.json` or import [the collection](CloudResolve.postman_collection.json) in Postman Desktop and run in order. Keep the default loopback URL. Each run registers a synthetic user and creates and deletes a synthetic incident. Newman emitted dependency deprecation warnings and is separate from app dependencies.
+Start `node tests/postman-server.js` from server. This runs a separate API on port 5099 with a temporary database for 15 minutes. From the repository root run `npm exec --yes --package=newman@6 -- newman run docs/CloudResolve.postman_collection.json` or import [the collection](CloudResolve.postman_collection.json) in Postman Desktop and run in order. Keep the default loopback URL. Each run registers a synthetic user and creates a synthetic incident and verifies archive denial. Newman emitted dependency deprecation warnings and is separate from app dependencies.
 
 ## Phase 4 browser checks
 

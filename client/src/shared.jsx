@@ -6,33 +6,94 @@ export const versionCheck = (issue) => ({
   headers: { 'If-Match': '"' + issue.__v + '"' },
 })
 export const levels = ['Critical', 'High', 'Medium', 'Low'],
-  states = ['Open', 'In Progress', 'Resolved']
-export const api = axios.create({
+  states = ['Open', 'Assigned', 'In Progress', 'Resolved', 'Closed', 'Reopened']
+const transport = axios.create({
   baseURL: import.meta.env.VITE_API_URL || '/api',
   timeout: 15000,
+  withCredentials: true,
 })
-api.interceptors.request.use((config) => {
-  if (sessionStorage.token)
-    config.headers.Authorization = 'Bearer ' + sessionStorage.token
+let csrf
+let refreshing
+const sessionEvents =
+  typeof BroadcastChannel === 'function'
+    ? new BroadcastChannel('cloudresolve-session')
+    : null
+if (sessionEvents) sessionEvents.onmessage = () => window.location.reload()
+export async function restoreProfile() {
+  const response = await api.get('/auth/csrf', { includeSession: true })
+  csrf = response.data.data
+  return response.headers['x-session-present'] === '0'
+    ? null
+    : api.get('/auth/me')
+}
+async function token() {
+  if (!csrf) csrf = (await transport.get('/auth/csrf')).data.data
+  return csrf
+}
+function rotate() {
+  const refresh = async () =>
+    transport.post('/auth/refresh', null, {
+      headers: { 'X-CSRF-Token': await token() },
+    })
+  // Serialize rotations across tabs sharing the same cookie jar.
+  return navigator.locks
+    ? navigator.locks.request('cloudresolve-refresh', refresh)
+    : refresh()
+}
+export const api = axios.create(transport.defaults)
+api.interceptors.request.use(async (config) => {
+  if (config.method !== 'get') config.headers['X-CSRF-Token'] = await token()
   return config
 })
 api.interceptors.response.use(
-  (r) => r.data?.data,
-  (error) => {
+  (response) => {
+    if (response.config.includeSession) return response
+    const data = response.data?.data
+    if (data?.csrf || response.config.url === '/auth/logout')
+      sessionEvents?.postMessage('changed')
+    if (data?.csrf) csrf = data.csrf
+    if (response.config.url === '/auth/logout') csrf = undefined
+    return data
+  },
+  async (error) => {
+    const config = error.config
     if (
       error.response?.status === 401 &&
-      sessionStorage.token &&
-      error.config.headers.Authorization === 'Bearer ' + sessionStorage.token
-    )
-      window.dispatchEvent(new Event('expired'))
+      config &&
+      (!config.url.startsWith('/auth/') || config.url === '/auth/me')
+    ) {
+      if (!config.retried) {
+        config.retried = true
+        try {
+          refreshing ??= rotate().finally(() => {
+            refreshing = undefined
+          })
+          await refreshing
+          return api.request(config)
+        } catch (failure) {
+          error = failure
+        }
+      }
+      if (error.response?.status === 401)
+        window.dispatchEvent(new Event('expired'))
+    }
+    if (error.response?.status === 403) csrf = undefined
     const failure = new Error(
       error.response?.data?.error ||
         'Cannot reach the API. Check your connection and retry.',
     )
     failure.status = error.response?.status
-    return Promise.reject(failure)
+    throw failure
   },
 )
+export function Directory({ children }) {
+  const { user } = React.useContext(Session)
+  return user.role === 'Admin' ? (
+    <Load path="/users">{children}</Load>
+  ) : (
+    children([])
+  )
+}
 export function Load({ path, children }) {
   const [result, set] = useState({}),
     [attempt, retry] = useState(0)
@@ -51,10 +112,15 @@ export function Load({ path, children }) {
       active = false
     }
   }, [path, attempt])
-  if (result.path !== path) return <p role="status">Loading…</p>
+  if (result.path !== path)
+    return (
+      <p role="status" className="loading">
+        Loading…
+      </p>
+    )
   if (result.error)
     return (
-      <div role="alert">
+      <div role="alert" className="load-error">
         {result.error} <button onClick={() => retry(attempt + 1)}>Retry</button>{' '}
         <Link to="/incidents">All incidents</Link>
       </div>

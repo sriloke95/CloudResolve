@@ -13,7 +13,7 @@ sequenceDiagram
     participant API as Express API
     participant DB as MongoDB
     Sam->>UI: Choose Resolved and enter notes
-    UI->>API: PATCH incident with bearer token and If-Match
+    UI->>API: PATCH incident with cookies, CSRF proof and If-Match
     API->>API: Verify token and validate incident ID
     API->>DB: Read current member and incident
     DB-->>API: Member, reporter, assignee and version
@@ -41,27 +41,40 @@ Blank notes stop submission in [IncidentForm.jsx](../client/src/IncidentForm.jsx
 | Component | Responsibility |
 | --- | --- |
 | [React app](../client/src/main.jsx) | Routes, signed-in user, session restoration, navigation and notifications. A 503 on profile restoration gets one retry after 500 ms. |
-| [Shared client](../client/src/shared.jsx) | Axios sends bearer tokens, unwraps response data and signals expiration on 401. The loading component ignores responses for views that have been replaced. |
+| [Shared client](../client/src/shared.jsx) | Axios includes cookies and CSRF proofs, unwraps response data and signals expiration on 401. The loading component ignores responses for views that have been replaced. |
 | [Express routes](../server/routes.js) | Registration and login are public. Authentication runs before incident, dashboard and directory handlers. Health is registered in [app.js](../server/app.js). |
-| [Middleware](../server/middleware/http.js) | Verify JWT signature and member existence, validate identifiers, restrict request fields and convert exceptions to JSON errors. |
-| [Auth controller](../server/controllers/auth.js) | Hash passwords with bcrypt, compare credentials and issue tokens. Login explicitly selects the normally hidden hash. |
-| [Incident controller](../server/controllers/incidents.js) | Check edit and delete rights, verify assignee references, append tracked changes and aggregate dashboard counts. |
+| [Middleware](../server/middleware/http.js) | Validate identifiers, restrict request fields and convert exceptions to JSON errors. |
+| [Auth controller](../server/controllers/auth.js) | Hash passwords with bcrypt and compare credentials. [Sessions](../server/controllers/sessions.js) verifies JWTs, session state and current roles. Login explicitly selects the normally hidden hash. |
+| [Incident controller](../server/controllers/incidents.js) | Check edit and archive rights, verify assignee references, append tracked changes and aggregate dashboard counts. |
 | [Database connection](../server/database.js) | Use Mongoose with majority write concern and journal acknowledgement. [Startup](../server/server.js) waits for indexes before listening. |
 
 ## Data relationships
 
 ```mermaid
 erDiagram
+    USER ||--o{ NOTIFICATION : receives
+    NOTIFICATION ||--|| NOTIFICATION_JOB : queues
+    INCIDENT o|--o{ AUDIT_LOG : concerns
+    USER o|--o{ AUDIT_LOG : acts
+    CATEGORY }o--o| USER : routes_to
+    USER ||--o{ COMMENT : writes
+    INCIDENT ||--o{ COMMENT : contains
+    INCIDENT ||--o{ NOTIFICATION : triggers
+    USER ||--o{ SESSION : owns
     USER ||--o{ INCIDENT : reports
     USER o|--o{ INCIDENT : handles
     INCIDENT ||--|{ EVENT : embeds
     USER ||--o{ EVENT : performs
 ```
 
-Only users and incidents are top-level collections. Events live inside their incident. This keeps a status change and its explanation in a single document write. Each timeline starts with one creation event. The reporter is immutable and assignment is optional. An ObjectId reference alone cannot prove that the assigned member exists, so the controller looks up that member.
+The timeline reads separate audit records, including old and new values. Login and role events can exist without an incident. The incident also has embedded history for compatibility. A MongoDB transaction commits the incident, audit entries, notifications and queued email jobs together. The worker handles delivery after commit. The reporter is immutable and assignment is optional. An ObjectId reference alone cannot prove that the assigned member exists, so the controller looks up that member.
 
 The dashboard groups incidents by status and severity, then fills zero-count categories from the schema enums. A separate query reads the five newest incidents. A concurrent write can briefly make these two reads differ. The UI refreshes them on the next dashboard load.
 
 ## Runtime modes
 
-Local development runs Vite on port 5173, Express on 5000 and a MongoDB process on a dynamically allocated loopback port. External mode reads a private database URI instead. These modes do not synchronize data. Tests use separate temporary databases. See the [verification guide](testing.md) and [trade-offs](known-limitations.md).
+The reviewer demo serves the compiled client and API on localhost:5098. Each session starts a fresh single-node replica set with three accounts and one API routing rule. The database is discarded on shutdown.
+
+Local development runs Vite on port 5173, Express on 5000 and a MongoDB process on a remembered loopback port. External mode reads a private database URI instead. These modes do not synchronize data. Tests use separate temporary databases. See the [verification guide](testing.md) and [trade-offs](known-limitations.md).
+
+See the [audit and delivery design](activity.md) for transaction boundaries, permissions, worker retries and deployment limits.

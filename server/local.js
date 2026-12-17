@@ -1,11 +1,5 @@
-import { MongoMemoryServer } from 'mongodb-memory-server-core'
-import { mkdir } from 'node:fs/promises'
-import { resolve } from 'node:path'
-const dbPath = resolve('.local-db')
-await mkdir(dbPath, { recursive: true })
-const db = await MongoMemoryServer.create({
-  instance: { dbPath, ip: '127.0.0.1', storageEngine: 'wiredTiger' },
-})
+import { startLocal } from './local-database.js'
+const db = await startLocal()
 process.env.MONGODB_URI = db.getUri('cloudresolve')
 for (const signal of ['SIGINT', 'SIGTERM'])
   process.once(signal, async () => {

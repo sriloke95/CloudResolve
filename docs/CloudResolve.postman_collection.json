@@ -49,7 +49,28 @@
       ]
     },
     {
-      "name": "Register synthetic user",
+      "name": "CSRF challenge",
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/auth/csrf",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('CSRF challenge',()=>pm.response.to.have.status(200))",
+              "const values = pm.response.headers.all().filter(h=>h.key.toLowerCase()==='set-cookie').map(h=>h.value.split(';')[0]); pm.variables.set('jar',values.join('; '))",
+              "pm.variables.set('proof',pm.response.json().data)"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Register synthetic reporter",
       "request": {
         "method": "POST",
         "url": "{{base}}/auth/register",
@@ -57,6 +78,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Cookie",
+            "value": "{{jar}}"
+          },
+          {
+            "key": "X-CSRF-Token",
+            "value": "{{proof}}"
           }
         ],
         "body": {
@@ -70,12 +99,16 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test('Register synthetic user',()=>pm.response.to.have.status(201))",
-              "pm.collectionVariables.set('token',pm.response.json().data.token)"
+              "pm.test('Register synthetic reporter',()=>pm.response.to.have.status(201))",
+              "const values = pm.response.headers.all().filter(h=>h.key.toLowerCase()==='set-cookie').map(h=>h.value.split(';')[0]); pm.variables.set('jar',values.join('; '))",
+              "pm.variables.set('proof',pm.response.json().data.csrf)"
             ]
           }
         }
-      ]
+      ],
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      }
     },
     {
       "name": "Profile",
@@ -84,8 +117,8 @@
         "url": "{{base}}/auth/me",
         "header": [
           {
-            "key": "Authorization",
-            "value": "Bearer {{token}}"
+            "key": "Cookie",
+            "value": "{{jar}}"
           }
         ]
       },
@@ -99,7 +132,10 @@
             ]
           }
         }
-      ]
+      ],
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      }
     },
     {
       "name": "Create incident",
@@ -108,12 +144,16 @@
         "url": "{{base}}/incidents",
         "header": [
           {
-            "key": "Authorization",
-            "value": "Bearer {{token}}"
-          },
-          {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Cookie",
+            "value": "{{jar}}"
+          },
+          {
+            "key": "X-CSRF-Token",
+            "value": "{{proof}}"
           }
         ],
         "body": {
@@ -132,21 +172,28 @@
             ]
           }
         }
-      ]
+      ],
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      }
     },
     {
-      "name": "Reject incomplete resolution",
+      "name": "Reject reporter resolution",
       "request": {
         "method": "PATCH",
         "url": "{{base}}/incidents/{{id}}",
         "header": [
           {
-            "key": "Authorization",
-            "value": "Bearer {{token}}"
-          },
-          {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Cookie",
+            "value": "{{jar}}"
+          },
+          {
+            "key": "X-CSRF-Token",
+            "value": "{{proof}}"
           }
         ],
         "body": {
@@ -160,30 +207,37 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test('Reject incomplete resolution',()=>pm.response.to.have.status(400))"
+              "pm.test('Reject reporter resolution',()=>pm.response.to.have.status(403))"
             ]
           }
         }
-      ]
+      ],
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      }
     },
     {
-      "name": "Resolve",
+      "name": "Edit own report",
       "request": {
         "method": "PATCH",
         "url": "{{base}}/incidents/{{id}}",
         "header": [
           {
-            "key": "Authorization",
-            "value": "Bearer {{token}}"
-          },
-          {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Cookie",
+            "value": "{{jar}}"
+          },
+          {
+            "key": "X-CSRF-Token",
+            "value": "{{proof}}"
           }
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\"status\":\"Resolved\",\"resolutionNotes\":\"Synthetic recovery\"}"
+          "raw": "{\"title\":\"Updated synthetic report\"}"
         }
       },
       "event": [
@@ -192,11 +246,14 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test('Resolve',()=>pm.response.to.have.status(200))"
+              "pm.test('Edit own report',()=>pm.response.to.have.status(200))"
             ]
           }
         }
-      ]
+      ],
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      }
     },
     {
       "name": "Read incident",
@@ -205,8 +262,8 @@
         "url": "{{base}}/incidents/{{id}}",
         "header": [
           {
-            "key": "Authorization",
-            "value": "Bearer {{token}}"
+            "key": "Cookie",
+            "value": "{{jar}}"
           }
         ]
       },
@@ -220,7 +277,10 @@
             ]
           }
         }
-      ]
+      ],
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      }
     },
     {
       "name": "Dashboard",
@@ -229,8 +289,8 @@
         "url": "{{base}}/dashboard/stats",
         "header": [
           {
-            "key": "Authorization",
-            "value": "Bearer {{token}}"
+            "key": "Cookie",
+            "value": "{{jar}}"
           }
         ]
       },
@@ -244,17 +304,24 @@
             ]
           }
         }
-      ]
+      ],
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      }
     },
     {
-      "name": "Remove synthetic incident",
+      "name": "Reject reporter archive",
       "request": {
         "method": "DELETE",
         "url": "{{base}}/incidents/{{id}}",
         "header": [
           {
-            "key": "Authorization",
-            "value": "Bearer {{token}}"
+            "key": "Cookie",
+            "value": "{{jar}}"
+          },
+          {
+            "key": "X-CSRF-Token",
+            "value": "{{proof}}"
           }
         ]
       },
@@ -264,21 +331,55 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test('Remove synthetic incident',()=>pm.response.to.have.status(204))"
+              "pm.test('Reject reporter archive',()=>pm.response.to.have.status(403))"
             ]
           }
         }
-      ]
+      ],
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      }
     },
     {
-      "name": "Missing incident",
+      "name": "Sign out",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/auth/logout",
+        "header": [
+          {
+            "key": "Cookie",
+            "value": "{{jar}}"
+          },
+          {
+            "key": "X-CSRF-Token",
+            "value": "{{proof}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Sign out',()=>pm.response.to.have.status(204))"
+            ]
+          }
+        }
+      ],
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      }
+    },
+    {
+      "name": "Reject revoked cookies",
       "request": {
         "method": "GET",
         "url": "{{base}}/incidents/{{id}}",
         "header": [
           {
-            "key": "Authorization",
-            "value": "Bearer {{token}}"
+            "key": "Cookie",
+            "value": "{{jar}}"
           }
         ]
       },
@@ -288,11 +389,14 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test('Missing incident',()=>pm.response.to.have.status(404))"
+              "pm.test('Reject revoked cookies',()=>pm.response.to.have.status(401))"
             ]
           }
         }
-      ]
+      ],
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      }
     }
   ]
 }
