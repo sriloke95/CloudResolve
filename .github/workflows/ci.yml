@@ -1,0 +1,24 @@
+name: CloudResolve CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      MONGOMS_VERSION: '8.0.16'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.14.1'
+          cache: npm
+          cache-dependency-path: |
+            server/package-lock.json
+            client/package-lock.json
+      - run: npm ci --prefix server
+      - run: npm ci --prefix client
+      - run: node server/check-schema.js
+      - run: npm test --prefix server -- --maxWorkers=1 --testTimeout=60000 --hookTimeout=180000
+      - run: npm run build --prefix client
