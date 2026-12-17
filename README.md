@@ -12,8 +12,6 @@ A MERN app for reporting cloud incidents, assigning work and confirming fixes. T
 
 These accounts are shared. **Use synthetic data only.** The demo resets on restart with three sample incidents and an API routing rule. Role changes are disabled.
 
-**Walkthrough video** · [Placeholder — add video URL]
-
 ![Admin dashboard with incident counts, triage queue and status breakdown](docs/screenshots/dashboard.png)
 
 ## Features
