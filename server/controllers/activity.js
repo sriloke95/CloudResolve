@@ -72,6 +72,7 @@ export async function accounts(req, res) {
   })
 }
 export async function role(req, res) {
+  if (req.app.locals.publicDemo) fail(403, 'Roles are fixed in the public demo')
   const { role } = fields(req.body, ['role'])
   if (!User.schema.path('role').enumValues.includes(role))
     fail(400, 'Unknown role')

@@ -151,6 +151,17 @@ function Auth({ register, login }) {
               <ArrowRight />
             </button>
           </form>
+          {!register && import.meta.env.VITE_PUBLIC_DEMO === 'true' && (
+            <div className="my-4 text-sm">
+              <strong>Shared demo accounts</strong>
+              <ul>
+                <li>Admin · admin@example.org</li>
+                <li>Resolver · resolver@example.org</li>
+                <li>Reporter · reporter@example.org</li>
+              </ul>
+              Password for all three · <code>CloudDemo24!</code>
+            </div>
+          )}
           <p>
             {register ? 'Already registered?' : 'New to CloudResolve?'}{' '}
             <Link to={register ? '/login' : '/register'}>

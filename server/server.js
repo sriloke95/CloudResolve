@@ -32,9 +32,12 @@ try {
     throw new Error('MongoDB replica set required')
   startWorker()
   const port = Number(process.env.PORT || 5000)
-  app.listen(port, process.env.HOST || '127.0.0.1', () =>
-    console.log('CloudResolve listening on port', port),
-  )
+  await new Promise((resolve, reject) => {
+    app
+      .listen(port, process.env.HOST || '127.0.0.1', resolve)
+      .once('error', reject)
+  })
+  console.log('CloudResolve listening on port', port)
 } catch {
   console.error(
     'Startup failed. Check MongoDB replica set, access, indexes and mail settings.',

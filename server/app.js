@@ -15,7 +15,15 @@ app.use(
     exposedHeaders: ['X-Session-Present'],
   }),
 )
-app.use('/api', protect)
+app.use(
+  '/api',
+  (req, res, next) => {
+    if (app.locals.seeding)
+      return res.status(503).json({ error: 'Demo starting' })
+    next()
+  },
+  protect,
+)
 app.use(express.json({ limit: '64kb' }))
 app.get('/api/health', (req, res) => {
   if (mongoose.connection.readyState !== 1)
